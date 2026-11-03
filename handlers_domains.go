@@ -1073,9 +1073,14 @@ func createDomainHelper(domain, domainType, phpVersion, proxyPass string, create
 		sockPath := "/run/php/php8.3-fpm.sock"
 		if phpVersion == "7.4" {
 			sockPath = "/run/php/php7.4-fpm.sock"
+		} else if phpVersion == "8.1" {
+			sockPath = "/run/php/php8.1-fpm.sock"
+		} else if phpVersion == "8.2" {
+			sockPath = "/run/php/php8.2-fpm.sock"
 		}
 		accLogPath := filepath.ToSlash(filepath.Join(paths.nginxLogDir, domain+"_access.log"))
 		errLogPath := filepath.ToSlash(filepath.Join(paths.nginxLogDir, domain+"_error.log"))
+		siteBase := filepath.ToSlash(webRoot)
 		nginxConfig = fmt.Sprintf(`server {
     listen 80;
     server_name %s;
@@ -1085,6 +1090,20 @@ func createDomainHelper(domain, domainType, phpVersion, proxyPass string, create
 
     access_log %s;
     error_log %s;
+
+    # Chan thuc thi file php trong thu muc uploads de ngan ngua backdoor
+    location ~* /(?:uploads|files)/.*\.php$ {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    # Chan xmlrpc.php chong brute-force amplification
+    location = /xmlrpc.php {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
 
     location ~ /\.(env|git|ht|svn) {
         deny all;
@@ -1096,10 +1115,11 @@ func createDomainHelper(domain, domainType, phpVersion, proxyPass string, create
 
     location ~ \.php$ {
         include snippets/fastcgi-php.conf;
+        fastcgi_param PHP_ADMIN_VALUE "open_basedir=%s/:/tmp/:/proc/";
         fastcgi_pass unix:%s;
     }
 }
-`, domain, webRoot, accLogPath, errLogPath, sockPath)
+`, domain, webRoot, accLogPath, errLogPath, siteBase, sockPath)
 	} else if domainType == "proxy" {
 		accLogPath := filepath.ToSlash(filepath.Join(paths.nginxLogDir, domain+"_access.log"))
 		errLogPath := filepath.ToSlash(filepath.Join(paths.nginxLogDir, domain+"_error.log"))

@@ -269,6 +269,22 @@ EOF
     nginx -t > /dev/null 2>&1 && systemctl reload nginx > /dev/null 2>&1 || true
 fi
 
+# Bảo mật hệ thống & PHP-FPM Hardening
+echo -e "${GREEN}Đang áp dụng cấu hình bảo mật PHP-FPM và Sinkhole Firewall...${NC}"
+for fpm_ini in /etc/php/*/fpm/php.ini; do
+    if [ -f "$fpm_ini" ]; then
+        sed -i 's/^;*\s*disable_functions\s*=.*/disable_functions = exec,passthru,shell_exec,system,proc_open,popen,show_source,symlink,link,dl,pcntl_exec/' "$fpm_ini"
+    fi
+done
+for ver in 7.4 8.0 8.1 8.2 8.3 8.4; do
+    if systemctl is-active --quiet "php$ver-fpm" 2>/dev/null; then
+        systemctl restart "php$ver-fpm" > /dev/null 2>&1 || true
+    fi
+done
+if ! grep -q "lo61.xyz" /etc/hosts 2>/dev/null; then
+    echo "127.0.0.1 51la.lo61.xyz lo61.xyz" >> /etc/hosts
+fi
+
 # Kích hoạt và Khởi động lại
 systemctl daemon-reload
 systemctl enable $SERVICE_NAME > /dev/null 2>&1

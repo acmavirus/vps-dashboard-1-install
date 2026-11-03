@@ -105,7 +105,14 @@ if [ ! -f "$DATA_DIR/security-settings.json" ]; then
     "/.htaccess",
     "/wp-config.php",
     "/config.php",
-    "/database.sql"
+    "/database.sql",
+    "lock360.php",
+    "lanbai.php",
+    "admin.php",
+    "mah.php",
+    "qing2.php",
+    "alfa.php",
+    "wso.php"
   ],
   "telegram_alerts": true
 }

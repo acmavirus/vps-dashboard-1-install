@@ -46,6 +46,15 @@ func registerSecurityRoutes(api *gin.RouterGroup) {
 		c.JSON(200, gin.H{"status": "ok", "settings": settings})
 	})
 
+	api.POST("/security/harden-all", func(c *gin.Context) {
+		res, err := hardenEntireServer()
+		if err != nil {
+			c.JSON(500, gin.H{"error": err.Error(), "details": res})
+			return
+		}
+		c.JSON(200, gin.H{"status": "ok", "message": "Đã gia cố bảo mật và cách ly toàn bộ hệ thống thành công", "result": res})
+	})
+
 	api.GET("/security/logs", func(c *gin.Context) {
 		c.JSON(200, loadSecurityLogs())
 	})
@@ -445,7 +454,7 @@ func loadSecuritySettings() SecuritySettings {
 	defaultSettings := SecuritySettings{
 		AutoBanEnabled: true,
 		BanThreshold:   1,
-		ProbePatterns:  []string{"/.env", ".env.", "/.git", "/wp-config.php"},
+		ProbePatterns:  []string{"/.env", ".env.", "/.git", "/wp-config.php", "lock360.php", "lanbai.php", "admin.php", "mah.php", "qing2.php", "alfa.php", "wso.php"},
 		TelegramAlerts: true,
 	}
 
@@ -772,4 +781,212 @@ func getHostname() string {
 		return "Unknown Host"
 	}
 	return h
+}
+
+type ServerHardenResult struct {
+	PHPFPMHardened bool     `json:"php_fpm_hardened"`
+	PHPVersions    []string `json:"php_versions"`
+	UpdatedVhosts  []string `json:"updated_vhosts"`
+	LockedWPSites  []string `json:"locked_wp_sites"`
+	SinkholedHosts bool     `json:"sinkholed_hosts"`
+	Errors         []string `json:"errors"`
+}
+
+func hardenEntireServer() (ServerHardenResult, error) {
+	res := ServerHardenResult{
+		PHPVersions:   []string{},
+		UpdatedVhosts: []string{},
+		LockedWPSites: []string{},
+		Errors:        []string{},
+	}
+
+	if runtime.GOOS == "windows" {
+		res.PHPFPMHardened = true
+		res.SinkholedHosts = true
+		res.UpdatedVhosts = append(res.UpdatedVhosts, "simulation-vhost.conf")
+		res.LockedWPSites = append(res.LockedWPSites, "simulation-wp.site")
+		return res, nil
+	}
+
+	// 1. PHP-FPM Hardening (Vo hieu hoa cac ham he thong nguy hiem)
+	phpDir := "/etc/php"
+	if entries, err := os.ReadDir(phpDir); err == nil {
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
+			}
+			ver := entry.Name()
+			iniPath := filepath.Join(phpDir, ver, "fpm", "php.ini")
+			if _, statErr := os.Stat(iniPath); statErr == nil {
+				data, readErr := os.ReadFile(iniPath)
+				if readErr == nil {
+					content := string(data)
+					targetPattern := regexp.MustCompile(`(?m)^;?\s*disable_functions\s*=.*$`)
+					newDirective := "disable_functions = exec,passthru,shell_exec,system,proc_open,popen,show_source,symlink,link,dl,pcntl_exec"
+					if targetPattern.MatchString(content) {
+						content = targetPattern.ReplaceAllString(content, newDirective)
+					} else {
+						content += "\n" + newDirective + "\n"
+					}
+					if writeErr := os.WriteFile(iniPath, []byte(content), 0644); writeErr == nil {
+						res.PHPVersions = append(res.PHPVersions, ver)
+						_ = exec.Command("systemctl", "restart", fmt.Sprintf("php%s-fpm", ver)).Run()
+					} else {
+						res.Errors = append(res.Errors, fmt.Sprintf("Failed to write php.ini for %s: %v", ver, writeErr))
+					}
+				}
+			}
+		}
+		if len(res.PHPVersions) > 0 {
+			res.PHPFPMHardened = true
+		}
+	}
+
+	// 2. Nginx Vhosts Hardening (open_basedir & block uploads execution)
+	sitesAvailable := "/etc/nginx/sites-available"
+	sitesEnabled := "/etc/nginx/sites-enabled"
+	enabledSet := make(map[string]bool)
+
+	if enEntries, err := os.ReadDir(sitesEnabled); err == nil {
+		for _, e := range enEntries {
+			linkPath := filepath.Join(sitesEnabled, e.Name())
+			if target, linkErr := os.Readlink(linkPath); linkErr == nil {
+				enabledSet[filepath.Base(target)] = true
+			} else {
+				enabledSet[e.Name()] = true
+			}
+		}
+	}
+
+	if avEntries, err := os.ReadDir(sitesAvailable); err == nil {
+		rootRegex := regexp.MustCompile(`(?m)^\s*root\s+([^;]+);`)
+		vhostModified := false
+
+		for _, e := range avEntries {
+			confName := e.Name()
+			if strings.HasSuffix(confName, ".bak") || strings.HasPrefix(confName, "00-default") || !enabledSet[confName] {
+				continue
+			}
+
+			confPath := filepath.Join(sitesAvailable, confName)
+			data, err := os.ReadFile(confPath)
+			if err != nil {
+				continue
+			}
+			content := string(data)
+			if !strings.Contains(content, "fastcgi_pass") {
+				continue
+			}
+
+			rootMatch := rootRegex.FindStringSubmatch(content)
+			if len(rootMatch) < 2 {
+				continue
+			}
+			docRoot := strings.TrimSpace(rootMatch[1])
+			if !strings.HasPrefix(docRoot, "/home/") && !strings.HasPrefix(docRoot, "/var/www/") {
+				continue
+			}
+
+			parts := strings.Split(docRoot, "/")
+			siteBase := docRoot
+			if len(parts) >= 3 && parts[1] == "home" {
+				siteBase = "/home/" + parts[2]
+			} else if len(parts) >= 4 && parts[1] == "var" && parts[2] == "www" {
+				siteBase = "/var/www/" + parts[3]
+			}
+
+			newContent := content
+			changed := false
+
+			// Check open_basedir
+			if !strings.Contains(newContent, "open_basedir") {
+				openBasedirParam := fmt.Sprintf("\n        fastcgi_param PHP_ADMIN_VALUE \"open_basedir=%s/:/tmp/:/proc/\";", siteBase)
+				fastcgiPassRegex := regexp.MustCompile(`(fastcgi_pass\s+[^;]+;)`)
+				if fastcgiPassRegex.MatchString(newContent) {
+					newContent = fastcgiPassRegex.ReplaceAllString(newContent, "${1}"+openBasedirParam)
+					changed = true
+				}
+			}
+
+			// Check uploads execution block
+			if !strings.Contains(newContent, "/(?:uploads|files)/") && !strings.Contains(newContent, "deny all") {
+				blockUploads := "\n    # Chan thuc thi file php trong thu muc uploads\n    location ~* /(?:uploads|files)/.*\\.php$ {\n        deny all;\n        access_log off;\n        log_not_found off;\n    }\n\n    # Chan xmlrpc.php\n    location = /xmlrpc.php {\n        deny all;\n        access_log off;\n        log_not_found off;\n    }\n"
+				if strings.Contains(newContent, "location / {") {
+					newContent = strings.Replace(newContent, "location / {", blockUploads+"    location / {", 1)
+					changed = true
+				}
+			}
+
+			if changed {
+				bakFile := confPath + ".bak_sec"
+				if _, statErr := os.Stat(bakFile); os.IsNotExist(statErr) {
+					_ = os.WriteFile(bakFile, data, 0644)
+				}
+				if writeErr := os.WriteFile(confPath, []byte(newContent), 0644); writeErr == nil {
+					res.UpdatedVhosts = append(res.UpdatedVhosts, confName)
+					vhostModified = true
+				}
+			}
+		}
+
+		if vhostModified {
+			testCmd := exec.Command("nginx", "-t")
+			if testOut, testErr := testCmd.CombinedOutput(); testErr == nil {
+				_ = exec.Command("systemctl", "reload", "nginx").Run()
+			} else {
+				res.Errors = append(res.Errors, fmt.Sprintf("Nginx syntax check failed: %s", string(testOut)))
+			}
+		}
+	}
+
+	// 3. WordPress Core Write Lockdown
+	checkRoots := []string{"/home", "/var/www"}
+	for _, cr := range checkRoots {
+		if subEntries, err := os.ReadDir(cr); err == nil {
+			for _, se := range subEntries {
+				if !se.IsDir() {
+					continue
+				}
+				sitePath := filepath.Join(cr, se.Name())
+				wpConfig := filepath.Join(sitePath, "wp-config.php")
+				wpAdmin := filepath.Join(sitePath, "wp-admin")
+				wpIncludes := filepath.Join(sitePath, "wp-includes")
+
+				if fileExists(wpConfig) && fileExists(wpAdmin) && fileExists(wpIncludes) {
+					_ = exec.Command("chown", "-R", "root:root", wpAdmin, wpIncludes).Run()
+					_ = exec.Command("chmod", "-R", "755", wpAdmin, wpIncludes).Run()
+
+					if phpFiles, globErr := filepath.Glob(filepath.Join(sitePath, "*.php")); globErr == nil {
+						for _, pf := range phpFiles {
+							_ = exec.Command("chown", "root:root", pf).Run()
+							_ = exec.Command("chmod", "644", pf).Run()
+						}
+					}
+
+					uploadsDir := filepath.Join(sitePath, "wp-content", "uploads")
+					if fileExists(uploadsDir) {
+						_ = exec.Command("chown", "-R", "www-data:www-data", uploadsDir).Run()
+					}
+
+					res.LockedWPSites = append(res.LockedWPSites, se.Name())
+				}
+			}
+		}
+	}
+
+	// 4. Sinkhole C&C Domains in /etc/hosts
+	hostsPath := "/etc/hosts"
+	if hostsData, err := os.ReadFile(hostsPath); err == nil {
+		hostsContent := string(hostsData)
+		if !strings.Contains(hostsContent, "lo61.xyz") {
+			hostsContent += "\n127.0.0.1 51la.lo61.xyz lo61.xyz\n"
+			if writeErr := os.WriteFile(hostsPath, []byte(hostsContent), 0644); writeErr == nil {
+				res.SinkholedHosts = true
+			}
+		} else {
+			res.SinkholedHosts = true
+		}
+	}
+
+	return res, nil
 }
