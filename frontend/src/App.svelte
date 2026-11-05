@@ -1152,6 +1152,9 @@
               processesCount={processes.length}
               switchTab={(tabKey) => appTab = tabKey}
               {token}
+              {domains}
+              {containers}
+              {pm2}
             />
           {:else}
             {#if appTab === "processes"}

@@ -12,9 +12,15 @@
     ChevronRight, 
     Box, 
     Terminal, 
-    ShieldAlert 
+    ShieldAlert,
+    CheckCircle2,
+    AlertCircle,
+    Server,
+    Activity,
+    Layers,
+    ArrowUpRight
   } from "lucide-svelte"
-  import type { Stats } from "./types"
+  import type { Stats, DomainInfo, ContainerInfo, Pm2Process } from "./types"
 
   export let stats: Stats | null = null
   export let history: { t: string; v: number }[] = []
@@ -25,6 +31,9 @@
   export let processesCount = 0
   export let switchTab: (tab: string) => void
   export let token: string | null = null
+  export let domains: DomainInfo[] = []
+  export let containers: ContainerInfo[] = []
+  export let pm2: Pm2Process[] = []
 
   interface SoftwareInfo {
     nginx: string
@@ -161,9 +170,287 @@
 
   // Calculate Load status as percentage of Load1 / CPUCores
   $: loadPercent = stats ? Math.min((stats.load_1 / Math.max(stats.cpu_cores, 1)) * 100, 100) : 0
+
+  // Domain pulse metrics calculated from real data
+  $: totalDomains = domains.length > 0 ? domains.length : domainsCount
+  $: okCount = domains.filter(d => d.code === 200 || (!d.code && d.status === "online")).length
+  $: redirectCount = domains.filter(d => d.code >= 300 && d.code < 400).length
+  $: clientErrorCount = domains.filter(d => d.code >= 400 && d.code < 500).length
+  $: serverErrorCount = domains.filter(d => d.code >= 500 && d.code < 600).length
+  $: offlineCount = domains.filter(d => d.code === 0 || d.status === "offline").length
+  $: okPercent = totalDomains > 0 ? ((okCount / totalDomains) * 100).toFixed(1) : "100"
+
+  // Load percentages relative to CPU cores
+  $: load1Percent = stats && stats.cpu_cores ? Math.min((stats.load_1 / stats.cpu_cores) * 100, 100) : 0
+  $: load5Percent = stats && stats.cpu_cores ? Math.min((stats.load_5 / stats.cpu_cores) * 100, 100) : 0
+  $: load15Percent = stats && stats.cpu_cores ? Math.min((stats.load_15 / stats.cpu_cores) * 100, 100) : 0
+
+  // System uptime formatter
+  function formatUptimeDays(seconds: number | undefined) {
+    if (!seconds) return "--"
+    const days = Math.floor(seconds / 86400)
+    const hours = Math.floor((seconds % 86400) / 3600)
+    return days > 0 ? `${days} ngày ${hours}h` : `${hours}h`
+  }
+
+  // Active services
+  $: activeContainers = containers.filter(c => c.status && (c.status.toLowerCase().includes("up") || c.status.toLowerCase().includes("running"))).length
+  $: onlinePm2 = pm2.filter(p => p.status === "online").length
 </script>
 
 <div class="space-y-6">
+
+  <!-- Section 1: KPI Metrics Grid (Domain Pulse & Health - 6 cards inspired by dashboard) -->
+  <div class="space-y-3">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <Globe size={16} class="text-indigo-500" />
+        <h3 class="text-sm font-bold text-foreground">Sức Khỏe Tên Miền & Phản Hồi HTTP</h3>
+      </div>
+      <button 
+        type="button" 
+        on:click={() => switchTab("domains")}
+        class="text-xs text-indigo-500 hover:text-indigo-400 flex items-center gap-1 font-medium transition-colors"
+      >
+        <span>Quản lý tên miền</span>
+        <ChevronRight size={13} />
+      </button>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <!-- Total Domains -->
+      <button
+        type="button"
+        on:click={() => switchTab("domains")}
+        class="rounded-2xl border border-border bg-card p-4 text-left transition hover:border-indigo-500/50 hover:bg-secondary/10 group cursor-pointer"
+      >
+        <div class="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Tổng Domain</div>
+        <div class="text-2xl lg:text-3xl font-extrabold text-foreground font-mono">{totalDomains}</div>
+        <div class="text-[10px] text-muted-foreground mt-1 flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Nginx vhosts
+        </div>
+      </button>
+
+      <!-- 200 OK -->
+      <button
+        type="button"
+        on:click={() => switchTab("domains")}
+        class="rounded-2xl border border-emerald-500/30 bg-card p-4 text-left transition hover:border-emerald-500/60 hover:bg-emerald-500/5 group cursor-pointer"
+      >
+        <div class="text-[10px] font-semibold text-emerald-500 uppercase tracking-wider mb-1">200 OK</div>
+        <div class="text-2xl lg:text-3xl font-extrabold text-emerald-500 font-mono">{okCount}</div>
+        <div class="text-[10px] text-emerald-500/80 mt-1">{okPercent}% hoạt động tốt</div>
+      </button>
+
+      <!-- 3xx Redirect -->
+      <button
+        type="button"
+        on:click={() => switchTab("domains")}
+        class="rounded-2xl border border-sky-500/30 bg-card p-4 text-left transition hover:border-sky-500/60 hover:bg-sky-500/5 group cursor-pointer"
+      >
+        <div class="text-[10px] font-semibold text-sky-500 uppercase tracking-wider mb-1">3xx Chuyển hướng</div>
+        <div class="text-2xl lg:text-3xl font-extrabold text-sky-500 font-mono">{redirectCount}</div>
+        <div class="text-[10px] text-sky-500/80 mt-1">Redirect bình thường</div>
+      </button>
+
+      <!-- 4xx Client Error -->
+      <button
+        type="button"
+        on:click={() => switchTab("domains")}
+        class="rounded-2xl border border-amber-500/30 bg-card p-4 text-left transition hover:border-amber-500/60 hover:bg-amber-500/5 group cursor-pointer"
+      >
+        <div class="text-[10px] font-semibold text-amber-500 uppercase tracking-wider mb-1">4xx Lỗi Khách</div>
+        <div class="text-2xl lg:text-3xl font-extrabold text-amber-500 font-mono">{clientErrorCount}</div>
+        <div class="text-[10px] text-amber-500/80 mt-1">403 Forbidden / 404</div>
+      </button>
+
+      <!-- 5xx Server Error -->
+      <button
+        type="button"
+        on:click={() => switchTab("domains")}
+        class="rounded-2xl border border-rose-500/30 bg-card p-4 text-left transition hover:border-rose-500/60 hover:bg-rose-500/5 group cursor-pointer"
+      >
+        <div class="text-[10px] font-semibold text-rose-500 uppercase tracking-wider mb-1">5xx Lỗi Server</div>
+        <div class="text-2xl lg:text-3xl font-extrabold text-rose-500 font-mono">{serverErrorCount}</div>
+        <div class="text-[10px] text-rose-500/80 mt-1">{serverErrorCount === 0 ? "Không có lỗi 500" : "Cần kiểm tra ngay"}</div>
+      </button>
+
+      <!-- Unreachable 000 -->
+      <button
+        type="button"
+        on:click={() => switchTab("domains")}
+        class="rounded-2xl border border-border bg-card p-4 text-left transition hover:border-border/80 hover:bg-secondary/10 group cursor-pointer"
+      >
+        <div class="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">000 Chưa kết nối</div>
+        <div class="text-2xl lg:text-3xl font-extrabold text-foreground font-mono">{offlineCount}</div>
+        <div class="text-[10px] text-muted-foreground mt-1">Chưa trỏ DNS/Internal</div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Section 2: VPS Hardware & Resources Health (3 Cards breakdown) -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <!-- Card 1: CPU & Load Average -->
+    <div class="rounded-2xl border border-border bg-card p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="p-2 rounded-lg bg-indigo-500/10 text-indigo-500">
+              <Cpu size={20} />
+            </span>
+            <div>
+              <h3 class="text-sm font-bold text-foreground">CPU & Load Average</h3>
+              <p class="text-[11px] text-muted-foreground">
+                {stats?.cpu_cores ?? "--"} Cores (Ngưỡng an toàn &lt; {stats?.cpu_cores ?? 4}.0)
+              </p>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-secondary text-indigo-400">
+            {stats ? stats.load_1.toFixed(2) : "0.00"} / {stats?.cpu_cores ?? 4}.0
+          </span>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <div class="flex justify-between text-xs font-mono text-foreground mb-1">
+              <span>1 Phút: {stats ? stats.load_1.toFixed(2) : "0.00"}</span>
+              <span class="text-indigo-400">{load1Percent.toFixed(1)}%</span>
+            </div>
+            <div class="w-full bg-secondary rounded-full h-2 overflow-hidden">
+              <div class="bg-indigo-500 h-2 rounded-full transition-all duration-500" style="width: {load1Percent}%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-mono text-foreground mb-1">
+              <span>5 Phút: {stats ? stats.load_5.toFixed(2) : "0.00"}</span>
+              <span class="text-indigo-400/80">{load5Percent.toFixed(1)}%</span>
+            </div>
+            <div class="w-full bg-secondary rounded-full h-2 overflow-hidden">
+              <div class="bg-indigo-400 h-2 rounded-full transition-all duration-500" style="width: {load5Percent}%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-mono text-foreground mb-1">
+              <span>15 Phút: {stats ? stats.load_15.toFixed(2) : "0.00"}</span>
+              <span class="text-indigo-400/60">{load15Percent.toFixed(1)}%</span>
+            </div>
+            <div class="w-full bg-secondary rounded-full h-2 overflow-hidden">
+              <div class="bg-indigo-300 h-2 rounded-full transition-all duration-500" style="width: {load15Percent}%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="mt-4 pt-3 border-t border-border text-xs font-mono text-muted-foreground flex items-center justify-between">
+        <span>⏱️ {formatUptimeDays(stats?.uptime)} up</span>
+        <span class="text-foreground font-semibold">{stats?.cpu !== undefined ? stats.cpu.toFixed(1) : "0"}% CPU Active</span>
+      </div>
+    </div>
+
+    <!-- Card 2: RAM & Swap Memory -->
+    <div class="rounded-2xl border border-border bg-card p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="p-2 rounded-lg bg-emerald-500/10 text-emerald-500">
+              <MemoryStick size={20} />
+            </span>
+            <div>
+              <h3 class="text-sm font-bold text-foreground">Bộ Nhớ RAM & Swap</h3>
+              <p class="text-[11px] text-muted-foreground">Tổng RAM: {stats ? formatBytes(stats.ram_total) : "--"}</p>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-secondary text-emerald-400">
+            {stats?.ram !== undefined ? stats.ram.toFixed(1) : "0"}%
+          </span>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <div class="flex justify-between text-xs font-mono text-foreground mb-1">
+              <span>RAM Đã Dùng: {stats ? formatBytes(stats.ram_used) : "0 GB"}</span>
+              <span class="text-emerald-500">Trống: {stats ? formatBytes(Math.max(stats.ram_total - stats.ram_used, 0)) : "0 GB"}</span>
+            </div>
+            <div class="w-full bg-secondary rounded-full h-2.5 overflow-hidden">
+              <div class="bg-gradient-to-r from-emerald-500 to-teal-400 h-2.5 rounded-full transition-all duration-500" style="width: {stats?.ram ?? 0}%"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-mono text-foreground mb-1">
+              <span>Swap Đã Dùng: {stats ? formatBytes(stats.swap_used) : "0 GB"}</span>
+              <span class="text-amber-500">Tổng: {stats ? formatBytes(stats.swap_total) : "0 GB"}</span>
+            </div>
+            <div class="w-full bg-secondary rounded-full h-2 overflow-hidden">
+              <div class="bg-amber-500 h-2 rounded-full transition-all duration-500" style="width: {stats?.swap_percent ?? 0}%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-border text-xs text-muted-foreground flex justify-between">
+        <span>Khả dụng: <strong class="text-emerald-500">{stats ? formatBytes(Math.max(stats.ram_total - stats.ram_used, 0)) : "--"}</strong></span>
+        <span>Swap rảnh: <strong class="text-foreground">{stats ? formatBytes(Math.max(stats.swap_total - stats.swap_used, 0)) : "--"}</strong></span>
+      </div>
+    </div>
+
+    <!-- Card 3: Storage & Quick Counter -->
+    <div class="rounded-2xl border border-border bg-card p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="p-2 rounded-lg bg-sky-500/10 text-sky-500">
+              <HardDrive size={20} />
+            </span>
+            <div>
+              <h3 class="text-sm font-bold text-foreground">Dung Lượng Ổ Cứng</h3>
+              <p class="text-[11px] text-muted-foreground">Root Partition (SSD/NVMe)</p>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-secondary text-sky-400">
+            {stats?.disk !== undefined ? stats.disk.toFixed(0) : "0"}%
+          </span>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <div class="flex justify-between text-xs font-mono text-foreground mb-1">
+              <span>Đã Dùng: {stats ? formatBytes(stats.disk_used) : "0 GB"}</span>
+              <span class="text-sky-500">Tổng: {stats ? formatBytes(stats.disk_total) : "0 GB"}</span>
+            </div>
+            <div class="w-full bg-secondary rounded-full h-2.5 overflow-hidden">
+              <div class="bg-gradient-to-r from-sky-500 to-indigo-500 h-2.5 rounded-full transition-all duration-500" style="width: {stats?.disk ?? 0}%"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs font-mono pt-1">
+            <div class="p-2.5 rounded-xl bg-secondary/30 border border-border/60">
+              <div class="text-muted-foreground text-[10px] uppercase">CÒN TRỐNG</div>
+              <div class="text-foreground font-bold text-sm mt-0.5">{stats ? formatBytes(Math.max(stats.disk_total - stats.disk_used, 0)) : "--"}</div>
+            </div>
+            <button 
+              type="button"
+              on:click={() => switchTab("docker")}
+              class="p-2.5 rounded-xl bg-secondary/30 border border-border/60 text-left hover:border-emerald-500/40 transition group cursor-pointer"
+            >
+              <div class="text-muted-foreground text-[10px] uppercase flex items-center justify-between">
+                <span>DOCKER APPS</span>
+                <ChevronRight size={12} class="opacity-0 group-hover:opacity-100 transition" />
+              </div>
+              <div class="text-emerald-500 font-bold text-sm mt-0.5">{activeContainers} Đang chạy</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-border text-xs text-muted-foreground flex justify-between items-center">
+        <button type="button" on:click={() => switchTab("nodes")} class="hover:text-foreground transition flex items-center gap-1">
+          <span>PM2 Services: <strong class="text-indigo-400">{onlinePm2} Online</strong></span>
+        </button>
+        <span class="text-emerald-500 text-[11px] font-medium">Hệ thống an toàn</span>
+      </div>
+    </div>
+  </div>
   <!-- Top Row: Sys Status & Disk -->
   <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
     <!-- Sys Status Card -->
@@ -416,6 +703,140 @@
           <ChevronRight size={16} />
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Services & Containers Drawer (Quick Fleet like dashboard) -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Docker Containers -->
+    <div class="rounded-2xl border border-border bg-card p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-4 pb-2 border-b border-border">
+          <div class="flex items-center gap-2">
+            <span class="p-2 rounded-lg bg-blue-500/10 text-blue-500">
+              <Box size={18} />
+            </span>
+            <div>
+              <h3 class="text-sm font-bold text-foreground">Docker Containers Đang Chạy</h3>
+              <p class="text-xs text-muted-foreground">{activeContainers} / {containers.length} containers active</p>
+            </div>
+          </div>
+          <button 
+            type="button" 
+            on:click={() => switchTab("docker")}
+            class="px-2.5 py-1 rounded-md text-[10px] font-mono bg-blue-500/10 text-blue-500 border border-blue-500/20 hover:bg-blue-500/20 transition flex items-center gap-1"
+          >
+            <span>DOCKER TAB</span>
+            <ChevronRight size={11} />
+          </button>
+        </div>
+
+        {#if containers.length === 0}
+          <div class="py-8 text-center text-xs text-muted-foreground">
+            Chưa có container Docker nào hoặc Docker service chưa chạy.
+          </div>
+        {:else}
+          <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+            {#each containers.slice(0, 6) as container}
+              {@const isRunning = container.status && (container.status.toLowerCase().includes("up") || container.status.toLowerCase().includes("running"))}
+              <div class="p-3 rounded-xl bg-secondary/20 border border-border/60 flex items-start justify-between gap-3 text-xs">
+                <div class="min-w-0">
+                  <div class="font-bold text-foreground font-mono flex items-center gap-1.5 truncate">
+                    <span class="w-2 h-2 rounded-full {isRunning ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}"></span>
+                    <span class="truncate" title={container.name}>{container.name}</span>
+                  </div>
+                  <div class="text-[11px] text-muted-foreground font-mono mt-0.5 truncate" title={container.image || container.status}>
+                    {container.image || "Image N/A"}
+                  </div>
+                </div>
+                <div class="shrink-0 text-right">
+                  <span class="px-2 py-0.5 rounded text-[10px] font-mono whitespace-nowrap {isRunning ? 'bg-emerald-500/10 text-emerald-500' : 'bg-zinc-500/10 text-zinc-400'}">
+                    {container.status || (isRunning ? 'Running' : 'Stopped')}
+                  </span>
+                  {#if container.cpu || container.mem}
+                    <div class="text-[10px] text-muted-foreground font-mono mt-0.5">
+                      {container.cpu ? `CPU: ${container.cpu}` : ''} {container.mem ? `| ${container.mem}` : ''}
+                    </div>
+                  {/if}
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+
+      {#if containers.length > 6}
+        <button 
+          type="button"
+          on:click={() => switchTab("docker")}
+          class="mt-3 pt-2 border-t border-border text-center text-xs text-indigo-500 hover:text-indigo-400 transition"
+        >
+          Xem tất cả {containers.length} containers →
+        </button>
+      {/if}
+    </div>
+
+    <!-- PM2 Fleet -->
+    <div class="rounded-2xl border border-border bg-card p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-4 pb-2 border-b border-border">
+          <div class="flex items-center gap-2">
+            <span class="p-2 rounded-lg bg-emerald-500/10 text-emerald-500">
+              <Activity size={18} />
+            </span>
+            <div>
+              <h3 class="text-sm font-bold text-foreground">PM2 Process Fleet</h3>
+              <p class="text-xs text-muted-foreground">{onlinePm2} / {pm2.length} process online</p>
+            </div>
+          </div>
+          <button 
+            type="button" 
+            on:click={() => switchTab("nodes")}
+            class="px-2.5 py-1 rounded-md text-[10px] font-mono bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 hover:bg-emerald-500/20 transition flex items-center gap-1"
+          >
+            <span>NODES TAB</span>
+            <ChevronRight size={11} />
+          </button>
+        </div>
+
+        {#if pm2.length === 0}
+          <div class="py-8 text-center text-xs text-muted-foreground">
+            Chưa có tiến trình PM2 (Node.js/Python) nào đang quản lý.
+          </div>
+        {:else}
+          <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+            {#each pm2.slice(0, 6) as proc}
+              {@const isOnline = proc.status === "online"}
+              <div class="p-2.5 rounded-xl bg-secondary/20 border border-border/60 flex items-center justify-between text-xs font-mono">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2 h-2 rounded-full {isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}"></span>
+                  <span class="font-semibold text-foreground truncate" title={proc.name}>{proc.name}</span>
+                </div>
+                <div class="flex items-center gap-2 text-[11px] shrink-0">
+                  {#if proc.monit?.memory}
+                    <span class="text-muted-foreground text-[10px]">
+                      {Math.round(proc.monit.memory / 1048576)} MB
+                    </span>
+                  {/if}
+                  <span class="px-2 py-0.5 rounded text-[10px] {isOnline ? 'bg-emerald-500/10 text-emerald-500' : 'bg-zinc-500/10 text-zinc-400'}">
+                    {proc.status}
+                  </span>
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+
+      {#if pm2.length > 6}
+        <button 
+          type="button"
+          on:click={() => switchTab("nodes")}
+          class="mt-3 pt-2 border-t border-border text-center text-xs text-indigo-500 hover:text-indigo-400 transition"
+        >
+          Xem tất cả {pm2.length} process PM2 →
+        </button>
+      {/if}
     </div>
   </div>
 
