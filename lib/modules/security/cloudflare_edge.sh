@@ -358,7 +358,9 @@ sec_cf_refresh_ips() {
     if [[ -f "${ACMA_STATE_DIR}/cf_origin_lock.state" ]]; then
         sec_cf_origin_lock
     else
-        sec_cf_fetch_ip_ranges && sec_nginx_update_cloudflare_realip || true
+        if sec_cf_fetch_ip_ranges; then
+            sec_nginx_update_cloudflare_realip || true
+        fi
     fi
 }
 

@@ -4,15 +4,15 @@
 
 ---
 
-## Phase 1: Bảo mật Domain & VPS Toàn Diện ⏳ (Đang triển khai)
-- [ ] **Core Framework (`lib/core/`)**: Config loader, structured logger, input validator, atomic backup/rollback transaction, OS detection, Telegram notifier, TUI helper.
-- [ ] **VPS & OS Hardening**: SSH hardening chống lockout, Fail2ban SSH jail, Kernel `sysctl` network hardening, C&C outbound sinkhole (`/etc/hosts`).
-- [ ] **UFW Firewall Manager**: Quản trị rules an toàn, hiển thị listening ports (`ss -tlnup`), bảo vệ cổng SSH động.
-- [ ] **Domain & Nginx Security**: Default Catch-All (`00-default.conf` HTTP 80 & HTTPS 443 self-signed), Cloudflare Real-IP, Vhost isolation (`open_basedir`, chặn `uploads/*.php`, `/xmlrpc.php`, dotfiles, security headers), Auto-heal Nginx logs.
-- [ ] **PHP-FPM & WordPress Lockdown**: Khóa `disable_functions`/`expose_php` đa phiên bản PHP và khóa quyền ghi WordPress core (`wp-lock` / `wp-unlock`).
-- [ ] **Cloudflare Edge Integration**: Hỗ trợ đa tài khoản (`CF_EMAIL`/`CF_KEY` & `CF_TOKEN` `1..5`), Origin IP Lock trên UFW, tự động đồng bộ WAF Custom Rule chặn probe & Rate Limit, Dual-layer IP Ban/Unban.
-- [ ] **IPS Engine & Flood Detector**: Quét log tăng dần mỗi 30s qua `systemd` timer (`acma-ips.timer`), auto-ban UFW + Cloudflare, cảnh báo Spam/Flood qua Telegram.
-- [ ] **Security Audit**: Công cụ chấm điểm bảo mật 0–100 kiểm tra toàn diện VPS & Domain (`acma security audit`).
+## Phase 1: Bảo mật Domain & VPS Toàn Diện ✅ (Hoàn thành)
+- [x] **Core Framework (`lib/core/`)**: Config loader, structured logger, input validator, atomic backup/rollback transaction, OS detection, Telegram notifier, TUI helper.
+- [x] **VPS & OS Hardening**: SSH hardening chống lockout, Fail2ban SSH jail, Kernel `sysctl` network hardening, C&C outbound sinkhole (`/etc/hosts`).
+- [x] **UFW Firewall Manager**: Quản trị rules an toàn, hiển thị listening ports (`ss -tlnup`), bảo vệ cổng SSH động.
+- [x] **Domain & Nginx Security**: Default Catch-All (`00-default.conf` HTTP 80 & HTTPS 443 self-signed), Cloudflare Real-IP, Vhost isolation (`open_basedir`, chặn `uploads/*.php`, `/xmlrpc.php`, dotfiles, security headers), Auto-heal Nginx logs.
+- [x] **PHP-FPM & WordPress Lockdown**: Khóa `disable_functions`/`expose_php` đa phiên bản PHP và khóa quyền ghi WordPress core (`wp-lock` / `wp-unlock`).
+- [x] **Cloudflare Edge Integration**: Hỗ trợ đa tài khoản (`CF_EMAIL`/`CF_KEY` & `CF_TOKEN` `1..5`), Origin IP Lock trên UFW, tự động đồng bộ WAF Custom Rule chặn probe & Rate Limit, Dual-layer IP Ban/Unban.
+- [x] **IPS Engine & Flood Detector**: Quét log tăng dần mỗi 30s qua `systemd` timer (`acma-ips.timer`), auto-ban UFW + Cloudflare, cảnh báo Spam/Flood qua Telegram.
+- [x] **Security Audit**: Công cụ chấm điểm bảo mật 0–100 kiểm tra toàn diện VPS & Domain (`acma security audit`).
 
 ## Phase 2: Quản lý Tên miền, Vhost & SSL 📋 (Kế hoạch)
 - [ ] Thêm/xóa/bật/tắt website (Static HTML, PHP Application, Reverse Proxy) tích hợp sẵn chuẩn bảo mật Phase 1.

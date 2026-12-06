@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # lib/core/constants.sh — Core paths, version, colors, and safe config loader
+# shellcheck disable=SC2034
 
 [[ -n "${_ACMA_CONSTANTS_LOADED:-}" ]] && return 0
 readonly _ACMA_CONSTANTS_LOADED=1
@@ -66,6 +67,7 @@ acma_ensure_dirs() {
 }
 
 # Safely parse KEY=VALUE configuration without executing arbitrary shell code
+# shellcheck disable=SC2120
 acma_load_config() {
     local conf_path="${1:-${ACMA_CONF_FILE}}"
     [[ -f "${conf_path}" ]] || return 0

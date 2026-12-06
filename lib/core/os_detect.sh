@@ -26,7 +26,7 @@ acma_detect_os() {
 
     if [[ -r /etc/os-release ]]; then
         # Read safe fields from /etc/os-release without sourcing untrusted lines
-        local line k v
+        local k v
         while IFS='=' read -r k v; do
             v="${v%\"}"
             v="${v#\"}"
