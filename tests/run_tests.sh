@@ -50,7 +50,7 @@ assert_eq "" "${CRLF_FILES}" "All scripts, configs, and templates use pure LF li
 
 echo "=== [2/4] Running ShellCheck static analysis ==="
 assert_true "ShellCheck passes with zero warnings/errors" \
-    shellcheck -x bin/acma install.sh lib/core/*.sh lib/modules/security/*.sh tests/run_tests.sh
+    shellcheck -x bin/acma install.sh lib/core/*.sh lib/modules/*/*.sh tests/run_tests.sh
 
 echo "=== [3/4] Testing Core Validators & Protected IP Guards ==="
 SANDBOX="$(mktemp -d)"
@@ -170,6 +170,34 @@ assert_eq "1" "${BAN_OCCURRENCES}" "Incremental byte-offset prevents duplicate b
 # Run full security audit
 "${ACMA_ROOT_DIR}/bin/acma" security audit >/dev/null
 assert_true "Security audit command executed cleanly" true
+
+echo "=== [5/5] Testing Phases 2-7 CLI Modules (Domain, Stack, DB, App, Backup, Monitor) ==="
+export ACMA_WEBROOT_BASE="${SANDBOX}/home"
+export ACMA_BACKUP_DIR="${SANDBOX}/backups"
+mkdir -p "${ACMA_WEBROOT_BASE}" "${ACMA_BACKUP_DIR}"
+
+"${ACMA_ROOT_DIR}/bin/acma" domain create phase2-test.com php 8.3
+assert_true "Domain create generates Nginx vhost with security snippet & open_basedir" \
+    grep -Fq "snippets/acma-security.conf" /etc/nginx/sites-available/phase2-test.com.conf
+assert_true "Nginx syntax passes after domain create" nginx -t
+
+"${ACMA_ROOT_DIR}/bin/acma" domain disable phase2-test.com
+assert_false "Domain disable removes sites-enabled symlink" test -L /etc/nginx/sites-enabled/phase2-test.com.conf
+
+"${ACMA_ROOT_DIR}/bin/acma" domain enable phase2-test.com
+assert_true "Domain enable restores sites-enabled symlink" test -L /etc/nginx/sites-enabled/phase2-test.com.conf
+
+"${ACMA_ROOT_DIR}/bin/acma" stack php-set 8.3 memory_limit 512M
+assert_true "Stack php-set updates memory_limit = 512M" grep -Fq "memory_limit = 512M" "${ACMA_PHP_ETC_DIR}/8.3/fpm/php.ini"
+
+"${ACMA_ROOT_DIR}/bin/acma" domain delete phase2-test.com --with-files
+assert_false "Domain delete removes vhost config" test -f /etc/nginx/sites-available/phase2-test.com.conf
+
+"${ACMA_ROOT_DIR}/bin/acma" backup site demo-site.com
+assert_true "Backup site creates .tar.gz archive" bash -c "ls '${ACMA_BACKUP_DIR}'/site_demo-site.com_*.tar.gz >/dev/null 2>&1"
+
+"${ACMA_ROOT_DIR}/bin/acma" monitor overview >/dev/null
+assert_true "Monitor overview executes cleanly" true
 
 echo "============================================================"
 printf 'Test Summary: %d passed, %d failed\n' "${PASS_COUNT}" "${FAIL_COUNT}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bin/acma — Main CLI & Interactive TUI entrypoint for Acma VPS Manager
+# bin/acma — Main CLI & Interactive TUI entrypoint for Acma VPS Manager (Phases 1-7)
 
 set -Eeuo pipefail
 IFS=$'\n\t'
@@ -23,6 +23,7 @@ if [[ -z "${ACMA_ROOT_DIR:-}" || ! -d "${ACMA_ROOT_DIR}/lib/core" ]]; then
     export ACMA_ROOT_DIR
 fi
 
+# Core libraries
 # shellcheck source=lib/core/constants.sh
 source "${ACMA_ROOT_DIR}/lib/core/constants.sh"
 # shellcheck source=lib/core/os_detect.sh
@@ -38,9 +39,21 @@ source "${ACMA_ROOT_DIR}/lib/core/notify.sh"
 # shellcheck source=lib/core/ui.sh
 source "${ACMA_ROOT_DIR}/lib/core/ui.sh"
 
-# Load Phase 1 module
+# Feature modules (Phases 1-7)
 # shellcheck source=lib/modules/security/menu.sh
 source "${ACMA_ROOT_DIR}/lib/modules/security/menu.sh"
+# shellcheck source=lib/modules/domain/menu.sh
+source "${ACMA_ROOT_DIR}/lib/modules/domain/menu.sh"
+# shellcheck source=lib/modules/stack/menu.sh
+source "${ACMA_ROOT_DIR}/lib/modules/stack/menu.sh"
+# shellcheck source=lib/modules/database/menu.sh
+source "${ACMA_ROOT_DIR}/lib/modules/database/menu.sh"
+# shellcheck source=lib/modules/app/menu.sh
+source "${ACMA_ROOT_DIR}/lib/modules/app/menu.sh"
+# shellcheck source=lib/modules/backup/menu.sh
+source "${ACMA_ROOT_DIR}/lib/modules/backup/menu.sh"
+# shellcheck source=lib/modules/monitor/menu.sh
+source "${ACMA_ROOT_DIR}/lib/modules/monitor/menu.sh"
 
 acma_print_usage() {
     cat <<EOF
@@ -49,34 +62,27 @@ ${ACMA_NAME} v${ACMA_VERSION}
 Sử dụng:
   acma                              Mở giao diện Menu tương tác (TUI)
   acma security <lệnh> [tham số]    Quản trị Bảo mật VPS & Domain (Phase 1)
+  acma domain <lệnh> [tham số]      Quản lý Tên miền, Vhost & SSL (Phase 2)
+  acma stack <lệnh> [tham số]       Quản lý LEMP & Multi-PHP (Phase 3)
+  acma database <lệnh> [tham số]    Quản lý Cơ sở dữ liệu MariaDB/MySQL (Phase 4)
+  acma app <lệnh> [tham số]         Cài đặt WordPress & Docker (Phase 5)
+  acma backup <lệnh> [tham số]      Sao lưu Local & Cloud Rclone (Phase 6)
+  acma monitor <lệnh>               Giám sát Tài nguyên & Cron (Phase 7)
   acma --version | -v               Hiển thị phiên bản
   acma --help | -h                  Hiển thị trợ giúp này
-
-Ví dụ nhanh:
-  acma security audit
-  acma security harden-all
-  acma security ban 203.0.113.45 example.com
-  acma security cf-origin-lock
-  acma security cf-waf-sync
 EOF
-}
-
-_notify_planned_phase() {
-    local phase_num="$1"
-    local phase_name="$2"
-    log_info "Module '${phase_name}' thuộc Phase ${phase_num} trong lộ trình và chưa được kích hoạt ở bản v${ACMA_VERSION}."
 }
 
 acma_main_menu() {
     while true; do
         ui_header
         printf '  1) Bảo mật VPS & Domain\n'
-        printf '  2) Quản lý Tên miền & SSL        %s(Phase 2)%s\n' "${C_DIM:-}" "${C_RESET:-}"
-        printf '  3) Quản lý LEMP & Multi-PHP      %s(Phase 3)%s\n' "${C_DIM:-}" "${C_RESET:-}"
-        printf '  4) Quản lý Cơ sở dữ liệu         %s(Phase 4)%s\n' "${C_DIM:-}" "${C_RESET:-}"
-        printf '  5) Cài đặt Ứng dụng & Docker     %s(Phase 5)%s\n' "${C_DIM:-}" "${C_RESET:-}"
-        printf '  6) Sao lưu & Phục hồi            %s(Phase 6)%s\n' "${C_DIM:-}" "${C_RESET:-}"
-        printf '  7) Giám sát & Bảo trì Hệ thống   %s(Phase 7)%s\n' "${C_DIM:-}" "${C_RESET:-}"
+        printf '  2) Quản lý Tên miền & SSL\n'
+        printf '  3) Quản lý LEMP & Multi-PHP\n'
+        printf '  4) Quản lý Cơ sở dữ liệu\n'
+        printf '  5) Cài đặt Ứng dụng & Docker\n'
+        printf '  6) Sao lưu & Phục hồi\n'
+        printf '  7) Giám sát & Bảo trì Hệ thống\n'
         printf '  0) Thoát\n'
         ui_line
 
@@ -84,12 +90,12 @@ acma_main_menu() {
         read -r -p "Chọn nhóm chức năng [0-7]: " choice || exit 0
         case "${choice}" in
             1) sec_interactive_menu ;;
-            2) _notify_planned_phase 2 "Quản lý Tên miền & SSL"; ui_pause ;;
-            3) _notify_planned_phase 3 "Quản lý LEMP & Multi-PHP"; ui_pause ;;
-            4) _notify_planned_phase 4 "Quản lý Cơ sở dữ liệu"; ui_pause ;;
-            5) _notify_planned_phase 5 "Cài đặt Ứng dụng & Docker"; ui_pause ;;
-            6) _notify_planned_phase 6 "Sao lưu & Phục hồi"; ui_pause ;;
-            7) _notify_planned_phase 7 "Giám sát & Bảo trì Hệ thống"; ui_pause ;;
+            2) domain_interactive_menu ;;
+            3) stack_interactive_menu ;;
+            4) db_interactive_menu ;;
+            5) app_interactive_menu ;;
+            6) backup_interactive_menu ;;
+            7) monitor_interactive_menu ;;
             0|"") exit 0 ;;
             *) log_warn "Lựa chọn không hợp lệ."; sleep 1 ;;
         esac
@@ -120,15 +126,13 @@ main() {
     local mod="$1"
     shift || true
     case "${mod}" in
-        security|sec)
-            sec_cli_dispatch "$@"
-            ;;
-        domain)   _notify_planned_phase 2 "Quản lý Tên miền & SSL"; exit 1 ;;
-        stack)    _notify_planned_phase 3 "Quản lý LEMP & Multi-PHP"; exit 1 ;;
-        database) _notify_planned_phase 4 "Quản lý Cơ sở dữ liệu"; exit 1 ;;
-        app)      _notify_planned_phase 5 "Cài đặt Ứng dụng & Docker"; exit 1 ;;
-        backup)   _notify_planned_phase 6 "Sao lưu & Phục hồi"; exit 1 ;;
-        monitor)  _notify_planned_phase 7 "Giám sát & Bảo trì Hệ thống"; exit 1 ;;
+        security|sec)    sec_cli_dispatch "$@" ;;
+        domain|dom)      domain_cli_dispatch "$@" ;;
+        stack)           stack_cli_dispatch "$@" ;;
+        database|db)     db_cli_dispatch "$@" ;;
+        app)             app_cli_dispatch "$@" ;;
+        backup|bak)      backup_cli_dispatch "$@" ;;
+        monitor|mon)     monitor_cli_dispatch "$@" ;;
         *)
             log_err "Module không tồn tại: '${mod}'"
             acma_print_usage

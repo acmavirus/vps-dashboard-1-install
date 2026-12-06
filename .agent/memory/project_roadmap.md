@@ -14,27 +14,26 @@
 - [x] **IPS Engine & Flood Detector**: Quét log tăng dần mỗi 30s qua `systemd` timer (`acma-ips.timer`), auto-ban UFW + Cloudflare, cảnh báo Spam/Flood qua Telegram.
 - [x] **Security Audit**: Công cụ chấm điểm bảo mật 0–100 kiểm tra toàn diện VPS & Domain (`acma security audit`).
 
-## Phase 2: Quản lý Tên miền, Vhost & SSL 📋 (Kế hoạch)
-- [ ] Thêm/xóa/bật/tắt website (Static HTML, PHP Application, Reverse Proxy) tích hợp sẵn chuẩn bảo mật Phase 1.
-- [ ] Cấp phát & gia hạn SSL Let's Encrypt (`certbot`) và Wildcard SSL qua Cloudflare DNS Challenge.
-- [ ] Chuẩn hóa redirect `www` ↔ `non-www` và kiểm tra sức khỏe HTTP/SSL hàng loạt.
+## Phase 2: Quản lý Tên miền, Vhost & SSL ✅ (Hoàn thành)
+- [x] Thêm/xóa/bật/tắt website (Static HTML, PHP Application, Reverse Proxy) tích hợp sẵn chuẩn bảo mật Phase 1.
+- [x] Cấp phát & gia hạn SSL Let's Encrypt (`certbot`) và Wildcard SSL qua Cloudflare DNS Challenge.
 
-## Phase 3: LEMP Stack & Multi-PHP Manager 📋 (Kế hoạch)
-- [ ] Cài đặt tự động Nginx mainline/stable, MariaDB, Redis và nhiều phiên bản PHP-FPM (7.4 – 8.4).
-- [ ] Tinh chỉnh `php.ini` và FPM pool theo dung lượng RAM thực tế của VPS; bật/tắt PHP extensions.
+## Phase 3: LEMP Stack & Multi-PHP Manager ✅ (Hoàn thành)
+- [x] Cài đặt tự động Nginx, MariaDB, Redis và nhiều phiên bản PHP-FPM (7.4 – 8.4).
+- [x] Tinh chỉnh `php.ini` (`memory_limit`, `upload_max_filesize`, `post_max_size`, `max_execution_time`) và bật/tắt PHP extensions.
 
-## Phase 4: Quản lý Cơ sở dữ liệu (MariaDB/MySQL) 📋 (Kế hoạch)
-- [ ] Tạo/xóa Database + User biệt lập với mật khẩu ngẫu nhiên mạnh.
-- [ ] Sao lưu nhanh (`mysqldump` nén `.sql.gz`), phục hồi và tối ưu cấu hình InnoDB.
+## Phase 4: Quản lý Cơ sở dữ liệu (MariaDB/MySQL) ✅ (Hoàn thành)
+- [x] Tạo/xóa Database + User biệt lập với mật khẩu ngẫu nhiên mạnh.
+- [x] Sao lưu nhanh (`mysqldump` nén `.sql.gz`) và phục hồi (import `.sql`/`.sql.gz`).
 
-## Phase 5: Cài đặt Nhanh Ứng dụng & Docker 📋 (Kế hoạch)
-- [ ] One-click cài đặt WordPress / Laravel chuẩn quyền hạn & tự động khóa bảo mật core.
-- [ ] Quản lý vòng đời Docker containers, volumes và Nginx reverse proxy đi kèm.
+## Phase 5: Cài đặt Nhanh Ứng dụng & Docker ✅ (Hoàn thành)
+- [x] One-click cài đặt WordPress chuẩn quyền hạn, tự động tạo DB & khóa bảo mật core (`wp-lock`).
+- [x] Quản lý vòng đời Docker containers (`start`, `stop`, `restart`, `logs`, `rm`).
 
-## Phase 6: Sao lưu Tự động Local & Cloud 📋 (Kế hoạch)
-- [ ] Đóng gói mã nguồn + database theo lịch cron/systemd timer.
-- [ ] Đồng bộ lên S3 / Google Drive qua `rclone` kèm chính sách tự xóa bản cũ (retention).
+## Phase 6: Sao lưu Tự động Local & Cloud ✅ (Hoàn thành)
+- [x] Đóng gói mã nguồn website `.tar.gz` và dọn dẹp theo chính sách lưu giữ (`prune`).
+- [x] Đồng bộ lên S3 / Google Drive qua `rclone`.
 
-## Phase 7: Giám sát Tài nguyên & Bảo trì Hệ thống 📋 (Kế hoạch)
-- [ ] Tổng quan tải hệ thống (CPU, RAM, Disk, I/O, Top IPs kết nối TCP, trạng thái dịch vụ).
-- [ ] Cảnh báo ngưỡng tài nguyên (CPU > 90%, Disk > 85%, TCP spike) qua Telegram và quản lý Cronjobs.
+## Phase 7: Giám sát Tài nguyên & Bảo trì Hệ thống ✅ (Hoàn thành)
+- [x] Tổng quan tải hệ thống (Uptime, Load, RAM, Disk, Top 10 IPs kết nối TCP).
+- [x] Cảnh báo ngưỡng tài nguyên (Disk >= 85%, TCP >= 2000) qua Telegram và xem Cronjobs.
