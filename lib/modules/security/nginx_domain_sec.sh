@@ -278,9 +278,11 @@ sec_nginx_harden_vhosts() {
         cp -f "${real_conf}" "${staged}"
         changed=0
 
-        # 1. Inject common security snippet if neither snippet nor uploads block exists
+        # 1. Inject common security snippet only if vhost has no conflicting inline security locations
         if ! grep -Fq "snippets/acma-security.conf" "${staged}" && \
-           ! grep -Fq "/(?:uploads|files)/" "${staged}"; then
+           ! grep -Fq "/(?:uploads|files)/" "${staged}" && \
+           ! grep -Fq "/xmlrpc.php" "${staged}" && \
+           ! grep -Eq 'location[[:space:]]+~[[:space:]]+/\\\.' "${staged}"; then
             local tmp1
             tmp1="$(mktemp)"
             awk '
