@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Acma IPS Log Scanner every 30 seconds
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=30s
+AccuracySec=2s
+Unit=acma-ips.service
+
+[Install]
+WantedBy=timers.target

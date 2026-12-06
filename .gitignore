@@ -1,52 +1,10 @@
-# Binaries & Executables
-vps-dash*
-*.exe
-*.exe.stackdump
-*.exe.manifest
-*.dll
-*.so
-*.dylib
-*.test
-*.out
-
-# Database & Runtime Data
-data/
-*.db
-*.sqlite
-*.sqlite3
-
-# Logs & Temporary Test Dirs
-logs/
-*.log
-tmp/
-scratch/
-
-# Python Cache
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Node.js / Frontend Build
-frontend/node_modules/
-frontend/dist/
-.eslintcache
-.vite/
-
-# Environment Files & Secrets
+# Local runtime & secrets
+config/acma.conf
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-
-# Agent / AI Configuration
-.agent/
-
-# IDE & OS Configs
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
+*.bak
+*.bak.*
+*.tmp
+logs/
+data/
 .DS_Store
 Thumbs.db

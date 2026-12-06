@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly sync of Cloudflare IP ranges for Acma VPS Manager
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=1800
+Unit=acma-cf-sync.service
+
+[Install]
+WantedBy=timers.target

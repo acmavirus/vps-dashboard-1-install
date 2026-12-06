@@ -1,0 +1,48 @@
+# /etc/acma-vps/acma.conf (chmod 600)
+# Cấu hình trung tâm cho Acma VPS Manager
+
+# IP công khai của VPS (để trống sẽ tự động nhận diện)
+VPS_PUBLIC_IP=""
+
+# Cảnh báo Telegram (tùy chọn)
+TELEGRAM_BOT_TOKEN=""
+TELEGRAM_CHAT_ID=""
+
+# Tài khoản Cloudflare mặc định (hỗ trợ API Token hoặc Global API Key)
+CF_TOKEN=""
+CF_EMAIL=""
+CF_KEY=""
+
+# Hỗ trợ đa tài khoản Cloudflare (1 đến 5)
+CF_TOKEN_1=""
+CF_EMAIL_1=""
+CF_KEY_1=""
+
+CF_TOKEN_2=""
+CF_EMAIL_2=""
+CF_KEY_2=""
+
+CF_TOKEN_3=""
+CF_EMAIL_3=""
+CF_KEY_3=""
+
+CF_TOKEN_4=""
+CF_EMAIL_4=""
+CF_KEY_4=""
+
+CF_TOKEN_5=""
+CF_EMAIL_5=""
+CF_KEY_5=""
+
+# Cấu hình IPS & Chống dò quét
+IPS_AUTO_BAN="true"
+IPS_BAN_THRESHOLD="1"
+IPS_SPAM_MED_REQ="50"
+IPS_SPAM_HIGH_REQ="150"
+IPS_SPAM_CRIT_REQ="300"
+IPS_ALERT_COOLDOWN_SEC="300"
+
+# Cấu hình Cloudflare Rate Limit cho API (/api/v1)
+CF_ENABLE_API_WAF="false"
+CF_RATE_LIMIT_REQ="200"
+CF_RATE_LIMIT_PERIOD="10"

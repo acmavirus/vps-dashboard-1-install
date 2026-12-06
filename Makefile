@@ -1,16 +1,7 @@
-.PHONY: all build-frontend build-backend clean
+.PHONY: test lint
 
-all: build
+test:
+	docker compose -f docker-compose.test.yml run --rm test
 
-build-frontend:
-	cd frontend && npm install && npm run build
-
-build-backend:
-	go mod tidy
-	go build -ldflags "-s -w" -o vps-dash main.go
-
-build: build-frontend build-backend
-	@echo "Build thành công! Chạy './vps-dash' để khởi động Dashboard."
-
-clean:
-	rm -rf vps-dash frontend/dist
+lint:
+	docker compose -f docker-compose.test.yml run --rm test bash -c "shellcheck -x bin/acma install.sh lib/core/*.sh lib/modules/security/*.sh tests/run_tests.sh"

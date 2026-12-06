@@ -1,0 +1,10 @@
+[Unit]
+Description=Acma VPS Intrusion Prevention System (Incremental Nginx Log Scan)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/acma security ips-scan
+Nice=10
+IOSchedulingClass=best-effort

@@ -1,0 +1,26 @@
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update -qq && \
+    apt-get install -y -qq \
+        bash \
+        shellcheck \
+        curl \
+        jq \
+        gawk \
+        sed \
+        grep \
+        coreutils \
+        iproute2 \
+        openssl \
+        nginx \
+        openssh-server \
+        ufw \
+        fail2ban \
+        procps \
+        util-linux \
+        ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
