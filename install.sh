@@ -23,10 +23,21 @@ if [[ -r /etc/os-release ]]; then
     fi
 fi
 
-echo "[INFO] Đang kiểm tra và cài đặt các gói phụ thuộc cơ bản..."
+echo "[INFO] Đang kiểm tra các gói phụ thuộc cơ bản..."
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq curl jq gawk sed grep coreutils iproute2 openssl ufw fail2ban ca-certificates logrotate >/dev/null
+REQUIRED_PKGS=(curl jq gawk sed grep coreutils iproute2 openssl ufw fail2ban ca-certificates logrotate)
+MISSING_PKGS=()
+for pkg in "${REQUIRED_PKGS[@]}"; do
+    if ! dpkg -s "${pkg}" >/dev/null 2>&1; then
+        MISSING_PKGS+=("${pkg}")
+    fi
+done
+
+if (( ${#MISSING_PKGS[@]} > 0 )); then
+    echo "[INFO] Đang cài đặt các gói còn thiếu: ${MISSING_PKGS[*]}..."
+    apt-get update --allow-releaseinfo-change -qq || apt-get update -qq || true
+    apt-get install -y -qq "${MISSING_PKGS[@]}" >/dev/null
+fi
 
 SRC_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
