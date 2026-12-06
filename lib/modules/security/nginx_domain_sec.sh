@@ -142,6 +142,12 @@ sec_nginx_update_cloudflare_realip() {
     fi
 
     local target="${ACMA_NGINX_DIR}/conf.d/cloudflare-realip.conf"
+    # Reuse existing Cloudflare real_ip config file in conf.d if present to avoid duplicate real_ip_header
+    local existing_cf
+    existing_cf="$(grep -l '^[[:space:]]*real_ip_header' "${ACMA_NGINX_DIR}/conf.d"/*.conf 2>/dev/null | head -n 1 || true)"
+    if [[ -n "${existing_cf}" ]]; then
+        target="${existing_cf}"
+    fi
     local staged
     staged="$(mktemp)"
 
